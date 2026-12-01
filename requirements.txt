@@ -1,0 +1,20 @@
+# 通用 Notebook、模型推理与检索依赖
+jupyterlab
+ipykernel
+modelscope
+torch>=2.4.0
+transformers==4.57.6
+accelerate>=1.3.0,<=1.11.0
+sentencepiece
+sentence-transformers
+numpy
+pandas
+openai
+requests
+pyyaml
+matplotlib
+
+# Linux x86_64：vLLM 部署与 LLaMA-Factory 微调
+vllm==0.21.0 ; sys_platform == "linux" and platform_machine == "x86_64"
+xgrammar==0.2.5.post1 ; sys_platform == "linux" and platform_machine == "x86_64"
+llamafactory @ git+https://github.com/hiyouga/LlamaFactory.git@v0.9.5 ; sys_platform == "linux" and platform_machine == "x86_64"
