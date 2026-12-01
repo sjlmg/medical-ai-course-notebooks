@@ -14,22 +14,31 @@
 
 ## 运行前准备
 
-下面的完整安装流程面向 **Linux + NVIDIA GPU**。2026 年 12 月 1 日在 OpenBayes 新容器、RTX 4090 24 GB、Python 3.12.13 上验证了五本 Notebook：课程环境为 vLLM 0.21.0、PyTorch 2.11.0+cu130；训练环境为 LLaMA-Factory v0.9.5、PyTorch 2.15.0+cu132；两边的 Transformers 均为 4.57.6。其他 GPU、驱动或镜像可能需要调整，先核对兼容性。
+仓库可以放在自己的电脑、实验室服务器或云容器；能运行哪些单元取决于操作系统和硬件，而不是机器位于哪里。
+
+| 你的设备 | 建议使用方式 |
+| --- | --- |
+| Linux 电脑或服务器 + NVIDIA GPU | 参考下面的完整 GPU 流程；先检查驱动、CUDA 和显存是否兼容。 |
+| Windows 电脑 + NVIDIA GPU | 可考虑在配置好 GPU 支持的 WSL2 Linux 中使用完整 GPU 流程；本文的 GPU 流程尚未在 WSL2 实测。 |
+| macOS、Linux 或 Windows，无可用 NVIDIA GPU | 可先使用 CPU 轻量流程体验 B4 数据处理，也可按下方扩展尝试 A1 和 B2 检索；扩展环境尚未完整验证。 |
+| 远程服务器或云容器 | 按目标机器的操作系统和 GPU 选择以上流程；浏览器访问 JupyterLab 时另按下方“远程服务器”说明连接。 |
+
+本文的完整 GPU 命令以 **Linux + NVIDIA GPU** 为目标，不是对其他系统或显卡的通用兼容保证。vLLM 不原生支持 Windows，参见 [vLLM 0.21 GPU 安装说明](https://docs.vllm.ai/en/v0.21.0/getting_started/installation/gpu/)。Notebook 的 GPU 判断和训练流程依赖 CUDA；Apple Silicon 的 GPU 加速未在本项目验证。
 
 准备 Git、Python 及 venv 支持，并确认能访问 GitHub、Python 包仓库和 ModelScope。模型、两套环境和安装缓存可能占用几十 GB，也可能产生云 GPU 费用；请检查个人存储配额和计费。`df -h` 显示的是文件系统容量，不能代替平台配额查询。
 
-只有 CPU 时，可学习 A1 的 CPU 推理、B2 的检索和 B4 的数据构建；训练、vLLM 服务及部分生成对照会跳过或不能运行。**下文的完整 GPU 安装命令并非 CPU 专用环境**，A1 和 B2 的独立 CPU 依赖组合尚未在新环境验证。
+只有 CPU 时，B4 数据构建不需要模型或 GPU；A1 的 CPU 推理和 B2 的检索还需要安装各自的模型依赖。完整 GPU 安装命令并非 CPU 专用环境。
 
 ## 首次获取与设置
 
-首次在终端克隆并进入仓库：
+在运行 Notebook 的机器上打开终端。Linux、macOS 和 Windows 的 WSL2 可使用以下 Bash 命令；Windows 原生 PowerShell 用户如只做 B4 数据练习，请直接看下方的 Windows CPU 步骤。首次克隆并进入仓库：
 
 ```bash
 git clone https://github.com/sjlmg/medical-ai-course-notebooks.git
 cd medical-ai-course-notebooks
 ```
 
-然后在**仓库根目录**执行下列设置。首次安装时要执行；以后新开终端或重启容器，也要先进入现有仓库，再执行这一段，**不需要再次克隆或重复安装**。
+然后在**仓库根目录**执行下列设置。首次安装时要执行；以后新开终端或重启电脑、服务器或容器，也要先进入现有仓库，再执行这一段，**不需要再次克隆或重复安装**。
 
 ```bash
 export COURSE_ROOT="$PWD"
@@ -52,7 +61,7 @@ export TMPDIR="$COURSE_TMP_LINK/work"
 
 确认 `printf '%s\n' "$COURSE_ROOT"` 输出的是仓库根目录。每次执行上面的设置会创建一个新的短链接目录；结束该终端启动的全部 Jupyter 和 vLLM 进程后，可以用 `rm -rf "$COURSE_TMP_LINK"` 清理**该次创建的链接目录**。不要清理仍被使用的 `.tmp` 内容。
 
-### 重启容器或新开终端后继续
+### 重启机器或新开终端后继续
 
 进入**已有**的仓库目录（把示例路径替换成你的实际路径）：
 
@@ -73,7 +82,38 @@ python -m pip install jupyterlab ipykernel
 python -m ipykernel install --user --name medical-b4-cpu --display-name 'Python (B4 CPU)'
 ```
 
-然后按下文的 JupyterLab 命令启动：将其中激活 `.venv-course` 的一行改成 `. .venv-cpu/bin/activate`，打开 B4 并选择 **Python (B4 CPU)**。在没有 PyTorch 的环境中，训练和模型推理会跳过；长度统计会使用字符数，不是 token 数。B4 数据代码曾在无 PyTorch 的本机 Python 中验证；这条轻量 Jupyter 安装与界面流程尚未在 OpenBayes 新容器端到端复测。A1/B2 还需另外安装其模型和检索依赖，不属于该轻量环境的验证范围。
+然后按下文的 JupyterLab 命令启动：将其中激活 `.venv-course` 的一行改成 `. .venv-cpu/bin/activate`，打开 B4 并选择 **Python (B4 CPU)**。在没有 PyTorch 的环境中，训练和模型推理会跳过；长度统计会使用字符数，不是 token 数。B4 数据代码曾在无 PyTorch 的本机 Python 中验证；这条轻量 Jupyter 安装与界面流程尚未端到端复测。A1/B2 还需另外安装其模型和检索依赖，不属于该轻量环境的验证范围。
+
+### Windows 原生 PowerShell：仅体验 B4 数据构建（可选）
+
+不使用 WSL2 的 Windows 用户可在 PowerShell 中运行以下步骤。该路径不安装 vLLM 或 GPU 训练环境，尚未在 Windows 上实测；如果仓库已经克隆，只需进入已有目录并从创建环境的步骤继续。
+
+```powershell
+git clone https://github.com/sjlmg/medical-ai-course-notebooks.git
+cd medical-ai-course-notebooks
+py -3 -m venv .venv-cpu
+.\.venv-cpu\Scripts\Activate.ps1
+$env:COURSE_ROOT = (Get-Location).Path
+$env:JUPYTER_DATA_DIR = Join-Path $env:COURSE_ROOT '.jupyter'
+$env:COURSE_MODELS_DIR = Join-Path $env:COURSE_ROOT 'models'
+$env:B4_OUT_DIR = Join-Path $env:COURSE_ROOT 'runs\b4'
+python -m pip install jupyterlab ipykernel
+python -m ipykernel install --user --name medical-b4-cpu --display-name 'Python (B4 CPU)'
+jupyter lab
+```
+
+在 JupyterLab 中选择 **Python (B4 CPU)**，打开 B4 Notebook。没有 PyTorch 时，训练与模型推理跳过，长度统计使用字符数。PowerShell 如果拒绝激活脚本，请参照本机 Python/Windows 的虚拟环境说明处理；不要直接关闭系统安全限制。
+
+### 可选：在 CPU 环境尝试 A1 和 B2 检索
+
+如要在上面的 `.venv-cpu` 中进一步尝试 A1 和 B2，若 JupyterLab 已在终端运行，请先停止自己启动的服务，回到终端并确认 `.venv-cpu` 已激活。然后根据操作系统，按 [PyTorch 官方安装页面](https://pytorch.org/get-started/locally/)选择 **CPU** 安装方式；再运行：
+
+```bash
+python -m pip install 'transformers==4.57.6' accelerate sentencepiece modelscope sentence-transformers numpy openai
+python -m pip check
+```
+
+PowerShell 用户同样可在激活 `.venv-cpu` 后执行这两行。启动 JupyterLab 后为 A1/B2 选择 **Python (B4 CPU)** 内核；名称只是标签，额外安装的包属于同一环境。A1 会下载 Qwen3-0.6B，若希望明确使用 CPU，可按其模型加载单元的注释将 `device_map` 改为 `cpu`；B2 检索会下载 embedding 模型。CPU 推理可能较慢。新装依赖后应重启 Jupyter 内核。B2 没有可用生成服务时会跳过生成步骤；若要体验生成，需另行配置兼容端点。此扩展依赖组合及 Windows/macOS 上的运行尚未端到端验证，失败时请记录环境和具体报错。
 
 ### 首次安装课程环境
 
@@ -90,7 +130,7 @@ python -m ipykernel install --user --name medical-course --display-name 'Python 
 
 ### 首次安装训练环境
 
-另建环境，避免训练框架和 vLLM 的依赖相互覆盖。命令中的 PyTorch 版本是本次 4090 环境的验证版本；其他平台应按驱动与 PyTorch 的兼容关系调整。
+另建环境，避免训练框架和 vLLM 的依赖相互覆盖。命令中的 PyTorch 版本是本次 4090 环境的验证版本；其他平台应按驱动与 PyTorch 的兼容关系调整，并重新检查两套环境和运行结果。
 
 ```bash
 cd "$COURSE_ROOT"
@@ -125,9 +165,17 @@ else
 fi
 ```
 
-在本机运行时，用启动日志中的本机链接打开 JupyterLab。云容器中，`127.0.0.1` 指容器本身：可使用平台支持的安全访问方式，或在支持 SSH 端口转发时，在**自己电脑的另一个终端**执行 `ssh -N -L 8889:127.0.0.1:8889 -p <SSH端口> root@ssh.openbayes.com`，再用 Jupyter 启动日志中包含 token 的本机链接访问；端口改动时两端保持一致。不要公开分享 token 链接。若平台不支持转发，请使用平台提供的安全访问方式。
+**在自己的电脑上运行：**用同一台电脑的浏览器打开启动日志中的本机链接；不用 SSH 转发。在 WSL2 中运行时，需要能从 Windows 浏览器访问 WSL2 的本机端口。
 
-上述单独启动 JupyterLab 和 SSH 端口转发的操作说明尚未在本次 OpenBayes 新容器中端到端复测。平台自带的 JupyterLab 可能是早已启动的独立服务，不一定继承本终端设置的变量或发现项目内核。若使用它，需要按平台方式确保这些变量及 `JUPYTER_DATA_DIR` 在**服务启动时**生效；否则请使用上述新启动的服务。只在 JupyterLab 的终端里设置变量，不能追溯修改已经启动的服务。
+**在远程服务器或云容器运行：**`127.0.0.1` 指远程机器本身，可使用平台支持的安全访问方式。若服务器支持 SSH 端口转发，在**自己电脑的另一个终端**执行下面的示例（替换用户名、服务器地址及 SSH 端口）：
+
+```bash
+ssh -N -L 8889:127.0.0.1:8889 -p SSH端口 用户名@服务器地址
+```
+
+保持转发连接，在自己电脑的浏览器打开 Jupyter 启动日志中包含 token 的本机链接。若更换 Jupyter 端口，转发的本机端口和远程端口也要相应调整；不要公开分享 token 链接。平台不支持转发时，请使用平台提供的安全访问方式。
+
+上述单独启动 JupyterLab 和 SSH 端口转发的操作尚未在 OpenBayes 新容器中端到端复测。已有的 JupyterLab 服务可能不继承当前终端设置的变量或发现项目内核。若使用已有服务，需要按所用平台的方式确保变量及 `JUPYTER_DATA_DIR` 在**服务启动时**生效；否则请使用上述新启动的服务。只在已有 JupyterLab 的终端里设置变量，不能追溯修改已经启动的服务。
 
 在左侧文件浏览器打开各目录的 `notebook.ipynb`，通过右上角内核名称或 **Kernel → Change Kernel** 选择。只安装了 B4 CPU 环境的用户选择 **Python (B4 CPU)**：
 
@@ -205,7 +253,7 @@ https://github.com/sjlmg/medical-ai-course-notebooks
 
 ## 实测记录
 
-2026 年 12 月 1 日，在新建 OpenBayes 容器（RTX 4090 24 GB）中，从 GitHub 克隆并安装环境后，A1、A2、B2、B3、B4 均完成 GPU 路径测试，包括 A2 的 BF16/FP8 对照、B2 的端到端生成、B3 的训练及合并模型 API、B4 的训练及留出集评估。另用空虚拟环境验证了上文固定版本的安装和 `pip check`。本次测试中 B2 的 Hit@1 为 5/6、Hit@3 为 6/6；这些结果仅对应当时的版本、模型、数据和设备，不保证其他环境完全一致。
+2026 年 12 月 1 日，在新建 OpenBayes Linux 容器（Python 3.12.13、RTX 4090 24 GB）中，从 GitHub 克隆并安装环境后，A1、A2、B2、B3、B4 均完成 GPU 路径测试，包括 A2 的 BF16/FP8 对照、B2 的端到端生成、B3 的训练及合并模型 API、B4 的训练及留出集评估。另用空虚拟环境验证了上文固定版本的安装和 `pip check`。本次测试中 B2 的 Hit@1 为 5/6、Hit@3 为 6/6；这些结果仅对应当时的版本、模型、数据和设备，不保证其他环境完全一致。
 
 ## 来源与许可
 
