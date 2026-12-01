@@ -20,7 +20,14 @@ export COURSE_MODELS_DIR="$COURSE_ROOT/models"
 export COURSE_RUNS_DIR="$COURSE_ROOT/runs"
 export LLAMAFACTORY_DIR="$COURSE_ROOT/LLaMA-Factory"
 export B4_OUT_DIR="$COURSE_ROOT/runs/b4"
-mkdir -p "$COURSE_MODELS_DIR" "$COURSE_RUNS_DIR"
+# 把内核注册和常用缓存也限制在项目目录内。
+export JUPYTER_DATA_DIR="$COURSE_ROOT/.jupyter"
+export XDG_CACHE_HOME="$COURSE_ROOT/.cache"
+export HF_HOME="$COURSE_ROOT/.cache/huggingface"
+export MODELSCOPE_CACHE="$COURSE_ROOT/.cache/modelscope"
+export PIP_CACHE_DIR="$COURSE_ROOT/.cache/pip"
+export TMPDIR="$COURSE_ROOT/.tmp"
+mkdir -p "$COURSE_MODELS_DIR" "$COURSE_RUNS_DIR" "$JUPYTER_DATA_DIR" "$XDG_CACHE_HOME" "$TMPDIR"
 ```
 
 每次打开新终端需要重新设置以上变量；从该终端启动 Jupyter 才能传给内核。模型下载和训练会占用磁盘、时间和云 GPU 费用，请预留空间并确认平台计费。首次下载需要访问 ModelScope。B4 的原始教学合成数据内嵌在 Notebook 中，首次运行时写入 B4 产物目录，不覆盖已有输入。
