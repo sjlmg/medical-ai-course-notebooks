@@ -1,0 +1,9 @@
+.venv*/
+LLaMA-Factory/
+models/
+runs/
+logs/
+**/b4_build/
+**/.ipynb_checkpoints/
+__pycache__/
+.DS_Store
