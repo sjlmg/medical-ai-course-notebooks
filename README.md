@@ -26,22 +26,26 @@ export XDG_CACHE_HOME="$COURSE_ROOT/.cache"
 export HF_HOME="$COURSE_ROOT/.cache/huggingface"
 export MODELSCOPE_CACHE="$COURSE_ROOT/.cache/modelscope"
 export PIP_CACHE_DIR="$COURSE_ROOT/.cache/pip"
-export TMPDIR="$COURSE_ROOT/.tmp"
-mkdir -p "$COURSE_MODELS_DIR" "$COURSE_RUNS_DIR" "$JUPYTER_DATA_DIR" "$XDG_CACHE_HOME" "$TMPDIR"
+mkdir -p "$COURSE_MODELS_DIR" "$COURSE_RUNS_DIR" "$JUPYTER_DATA_DIR" "$XDG_CACHE_HOME" "$COURSE_ROOT/.tmp"
+# vLLM 的 Unix socket 路径有长度限制；短链接指向项目内的临时目录。
+export COURSE_TMP_LINK="$(mktemp -d /tmp/medical-ai-XXXXXX)"
+ln -s "$COURSE_ROOT/.tmp" "$COURSE_TMP_LINK/work"
+export TMPDIR="$COURSE_TMP_LINK/work"
 ```
 
-每次打开新终端需要重新设置以上变量；从该终端启动 Jupyter 才能传给内核。模型下载和训练会占用磁盘、时间和云 GPU 费用，请预留空间并确认平台计费。首次下载需要访问 ModelScope。B4 的原始教学合成数据内嵌在 Notebook 中，首次运行时写入 B4 产物目录，不覆盖已有输入。
+每次打开新终端需要重新设置以上变量；从该终端启动 Jupyter 才能传给内核。短链接只用来缩短临时路径；结束所有相关进程后可删除该链接目录（`rm -rf "$COURSE_TMP_LINK"`），不要删除 `.tmp` 中仍在使用的文件。模型、两套环境和安装缓存可能占用几十 GB，并产生云 GPU 费用；预留空间并确认平台计费和个人存储配额。`df -h` 显示的是文件系统容量，不能代替平台配额查询。首次下载需要访问 ModelScope。B4 的原始教学合成数据内嵌在 Notebook 中，首次运行时写入 B4 产物目录，不覆盖已有输入。
 
 ### 环境安装
 
-建议使用 Linux NVIDIA GPU 环境；不同 GPU、驱动、CUDA 和 Python 版本对 PyTorch/vLLM 兼容性有要求。以下为独立环境的起点，完整安装组合尚待新环境验证；遇到依赖冲突时应先按各项目官方安装说明匹配驱动，不要覆盖平台自带环境。此前课堂复跑环境为 RTX 5090 32 GB、Python 3.12.13、PyTorch 2.11.0+cu130，课程端 vLLM 0.21.0，训练端 LLaMA-Factory v0.9.5、Transformers 5.6.0。
+建议使用 Linux NVIDIA GPU 环境；不同 GPU、驱动、CUDA 和 Python 版本对 PyTorch/vLLM 兼容性有要求。以下配置已在 OpenBayes 新容器、RTX 4090 24 GB、Python 3.12.13 上验证五本 Notebook。测试使用 vLLM 0.21.0、LLaMA-Factory v0.9.5，课程端与训练端均固定 Transformers 4.57.6；课程端 PyTorch 2.11.0+cu130，训练端 PyTorch 2.15.0+cu132。不同镜像仍需按 GPU 与驱动匹配 PyTorch；安装在独立环境，不覆盖平台自带环境。
 
 ```bash
 # 在仓库目录中；先按 PyTorch 官方说明安装适配 GPU/驱动的 torch。
 python3 -m venv .venv-course
 . .venv-course/bin/activate
 python -m pip install --upgrade pip
-python -m pip install 'vllm==0.21.0' modelscope transformers accelerate sentencepiece sentence-transformers numpy pandas openai requests jupyterlab ipykernel
+python -m pip install 'vllm==0.21.0' 'transformers==4.57.6' 'xgrammar==0.2.5.post1' modelscope accelerate sentencepiece sentence-transformers numpy pandas openai requests jupyterlab ipykernel
+python -m pip check
 python -m ipykernel install --user --name medical-course --display-name 'Python (Medical Course)'
 ```
 
@@ -52,9 +56,11 @@ cd "$COURSE_ROOT"
 python3 -m venv .venv-training
 . .venv-training/bin/activate
 python -m pip install --upgrade pip
-# 先按 PyTorch 官方说明安装与 GPU、驱动兼容的 torch。
+# 下行是本次 4090 环境验证的版本；其他平台应按 PyTorch 官方说明匹配驱动。
+python -m pip install 'torch==2.15.0'
 git clone --branch v0.9.5 --depth 1 https://github.com/hiyouga/LLaMA-Factory.git "$LLAMAFACTORY_DIR"
-python -m pip install -e "$LLAMAFACTORY_DIR" 'transformers==5.6.0' modelscope openai pyyaml matplotlib jupyterlab ipykernel
+python -m pip install -e "$LLAMAFACTORY_DIR" 'transformers==4.57.6' modelscope openai pyyaml matplotlib jupyterlab ipykernel
+python -m pip check
 python -m ipykernel install --user --name medical-training --display-name 'Python (Medical Training)'
 ```
 
